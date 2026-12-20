@@ -1,0 +1,15 @@
+/build/
+/out/
+/cmake-build-*/
+/.vs/
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.dmp
+*.mdmp
+*.dump
+*.hprof
+*.raw
+*.mem
