@@ -2,6 +2,7 @@ import io
 import re
 import subprocess
 import tokenize
+import tomllib
 from pathlib import Path
 
 
@@ -25,6 +26,10 @@ def has_comment(path, text):
 
 
 def violations(path, text):
+    if path.name == "rust-toolchain.toml":
+        channel = tomllib.loads(text)["toolchain"]["channel"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+", channel):
+            yield "pin the Rust version in channel and list targets separately"
     if "\u2014" in text:
         yield "forbidden dash"
     if has_comment(path, text):
@@ -33,6 +38,8 @@ def violations(path, text):
 
 def self_test():
     cases = [
+        ("rust-toolchain.toml", 'toolchain.channel = "1.99.1-x86_64-pc-windows-msvc"', True),
+        ("rust-toolchain.toml", 'toolchain.channel = "1.99.1"', False),
         ("test.cpp", 'auto url = "https://example.test";', False),
         ("test.cpp", "int x; // note", True),
         ("test.rs", "#[test]", False),
