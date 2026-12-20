@@ -1,0 +1,53 @@
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+
+@contextmanager
+def fixture(java, classes, env):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        child = subprocess.Popen(
+            [java, "-Xms16m", "-Xmx64m", "-cp", classes, "CleanFixture"],
+            cwd=root, env=env, stdin=subprocess.DEVNULL
+        )
+        try:
+            deadline = time.monotonic() + 15
+            ready = root / "ready"
+            while not ready.exists() or ready.read_bytes() != b"clean-jvm-test":
+                if child.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError("Clean JVM failed to start")
+                time.sleep(0.05)
+            yield str(child.pid)
+        finally:
+            (root / "stop").touch()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+                raise
+            if child.returncode:
+                raise RuntimeError(f"Fixture exited with {child.returncode}")
+
+
+def main():
+    javac, java, source, probe = map(Path, sys.argv[1:])
+    java = java.resolve()
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() not in {"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS",
+                                  "JDK_JAVAC_OPTIONS", "CLASSPATH"}}
+    with tempfile.TemporaryDirectory() as classes:
+        subprocess.run([javac, "-d", classes, source], env=env, check=True, timeout=30)
+        with fixture(java, classes, env) as first:
+            with fixture(java.with_name("javaw.exe"), classes, env) as second:
+                subprocess.run([probe, first, second, java], check=True, timeout=15)
+        subprocess.run([probe, first, second], check=True, timeout=10)
+
+
+if __name__ == "__main__":
+    main()

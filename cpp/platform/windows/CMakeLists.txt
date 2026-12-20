@@ -1,0 +1,5 @@
+add_library(agent_windows STATIC process.cpp discovery.cpp)
+agent_configure_target(agent_windows)
+target_link_libraries(agent_windows PUBLIC agent_core)
+target_include_directories(agent_windows PUBLIC include)
+target_compile_definitions(agent_windows PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)

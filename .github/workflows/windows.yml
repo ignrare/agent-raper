@@ -8,10 +8,19 @@ jobs:
   quality:
     runs-on: windows-2025
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8.0.514+1', '17.0.21+9', '21.0.13+9']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          architecture: x64
       - run: python tools/quality.py
       - name: Check C++ formatting
         run: |

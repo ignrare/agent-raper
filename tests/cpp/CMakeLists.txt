@@ -3,3 +3,15 @@ agent_configure_target(core_tests)
 target_link_libraries(core_tests PRIVATE agent_core)
 target_include_directories(core_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/core")
 add_test(NAME core_contracts COMMAND core_tests)
+
+find_package(Java 1.8 REQUIRED COMPONENTS Development)
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+add_executable(process_tests process_tests.cpp)
+agent_configure_target(process_tests)
+target_link_libraries(process_tests PRIVATE agent_windows)
+target_include_directories(process_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/platform/windows")
+add_test(NAME clean_java_processes
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/processes.py"
+        "${Java_JAVAC_EXECUTABLE}" "${Java_JAVA_EXECUTABLE}"
+        "${PROJECT_SOURCE_DIR}/tests/java/CleanFixture.java" "$<TARGET_FILE:process_tests>")
+set_tests_properties(clean_java_processes PROPERTIES TIMEOUT 110)
