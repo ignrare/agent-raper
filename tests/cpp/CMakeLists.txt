@@ -1,0 +1,5 @@
+add_executable(core_tests core_tests.cpp)
+agent_configure_target(core_tests)
+target_link_libraries(core_tests PRIVATE agent_core)
+target_include_directories(core_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/core")
+add_test(NAME core_contracts COMMAND core_tests)

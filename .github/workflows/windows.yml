@@ -1,0 +1,28 @@
+name: Windows quality
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python tools/quality.py
+      - name: Check C++ formatting
+        run: |
+          $files = (Get-ChildItem cpp,tests/cpp -Recurse -Include *.cpp,*.hpp).FullName
+          clang-format --dry-run --Werror $files
+      - run: cargo fmt --manifest-path rust/Cargo.toml --all --check
+      - run: cargo clippy --locked --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+      - run: cmake --workflow --preset debug
+        env:
+          CL: /analyze /analyze:external-
+      - run: cmake --workflow --preset release
+      - run: cmake --workflow --preset asan
+      - name: Validate registered offline report fixtures
+        run: ctest --test-dir build/windows -C Release -L report_fixture --output-on-failure --no-tests=ignore

@@ -1,4 +1,5 @@
 /build/
+/rust/target/
 /out/
 /cmake-build-*/
 /.vs/
