@@ -15,3 +15,11 @@ add_test(NAME clean_java_processes
         "${Java_JAVAC_EXECUTABLE}" "${Java_JAVA_EXECUTABLE}"
         "${PROJECT_SOURCE_DIR}/tests/java/CleanFixture.java" "$<TARGET_FILE:process_tests>")
 set_tests_properties(clean_java_processes PROPERTIES TIMEOUT 110)
+
+add_executable(memory_tests memory_tests.cpp memory_fixture.cpp)
+agent_configure_target(memory_tests)
+target_link_libraries(memory_tests PRIVATE agent_windows)
+target_include_directories(memory_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/platform/windows")
+add_test(NAME memory_contracts COMMAND memory_tests)
+add_test(NAME process_exit_stress COMMAND memory_tests stress)
+set_tests_properties(memory_contracts process_exit_stress PROPERTIES TIMEOUT 90)

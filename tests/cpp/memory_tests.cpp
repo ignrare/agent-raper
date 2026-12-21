@@ -1,0 +1,148 @@
+#include "memory_fixture.hpp"
+#include <algorithm>
+#include <limits>
+
+namespace fixture {
+void boundaries(const ProcessAccess &access, const Layout &layout) {
+    const auto base = layout.base;
+    const auto edge = base + layout.page;
+    check(read_memory(access, 0, 1).status == ReadStatus::invalid_request);
+    check(read_memory(access, base, 0).status == ReadStatus::invalid_request);
+    check(read_memory(access, std::numeric_limits<Address>::max() - 1, 8).status ==
+          ReadStatus::invalid_request);
+    check(read_memory(access, base, max_read_size + 1).status == ReadStatus::resource_limit);
+    const auto page = read_memory(access, base, layout.page);
+    check(page.status == ReadStatus::complete && page.bytes.size() == layout.page);
+    check(page.bytes.front() == std::byte{42} && page.bytes.back() == std::byte{73});
+    const auto split = read_memory(access, edge - 1, 2);
+    check(split.status == ReadStatus::partial && split.copied == 1 && split.requested == 2 &&
+          split.bytes.size() == 1 && split.bytes.front() == std::byte{73});
+    check(read_memory(access, edge, 1).status == ReadStatus::denied);
+    check(read_memory(access, edge + layout.page, 1).status == ReadStatus::denied);
+}
+
+void injected_reads(const ProcessAccess &access, Address base) {
+    windows::MemoryApi api;
+    api.read = [](HANDLE, LPCVOID, LPVOID bytes, SIZE_T length, SIZE_T *copied) {
+        check(length == 2);
+        *static_cast<std::byte *>(bytes) = std::byte{12};
+        *copied = 1;
+        SetLastError(ERROR_PARTIAL_COPY);
+        return FALSE;
+    };
+    auto partial = windows::read_bounded(access, base, 2, api);
+    check(partial.status == ReadStatus::partial && partial.system_error == ERROR_PARTIAL_COPY &&
+          partial.bytes.size() == 1 && partial.copied == 1);
+    api.read = [](HANDLE, LPCVOID, LPVOID, SIZE_T, SIZE_T *) {
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    };
+    auto denied = windows::read_bounded(access, base, 1, api);
+    check(denied.status == ReadStatus::denied && denied.bytes.empty() &&
+          denied.system_error == ERROR_ACCESS_DENIED);
+    api.query = [](HANDLE, LPCVOID, PMEMORY_BASIC_INFORMATION info, SIZE_T) {
+        info->State = MEM_FREE;
+        return sizeof(*info);
+    };
+    check(windows::read_bounded(access, base, 1, api).status == ReadStatus::unmapped);
+    auto invalid = windows::inventory(access, {}, api);
+    check(invalid && !invalid->limitations.empty() &&
+          invalid->limitations.front().id == Error::source_conflict);
+}
+
+void mappings(const ProcessAccess &access, const Layout &layout) {
+    auto inventory = enumerate_memory(access);
+    check(inventory.has_value());
+    check(inventory->limitations.empty());
+    const auto &regions = inventory->regions;
+    auto first = std::ranges::find(regions, layout.base, &Region::base);
+    check(first != regions.end() && first->size == layout.page &&
+          first->protection == PAGE_READONLY && first->type == MEM_PRIVATE);
+    auto guard = std::ranges::find(regions, layout.base + 2 * layout.page, &Region::base);
+    check(guard != regions.end() && (guard->protection & PAGE_GUARD));
+    auto image = std::ranges::find(regions, layout.image, &Region::base);
+    check(image != regions.end() && image->type == MEM_IMAGE && image->mapped_file &&
+          !image->mapped_file->empty());
+    auto module = std::ranges::find(inventory->modules, layout.image, &Module::base);
+    check(module != inventory->modules.end() && module->size > 0 &&
+          module->path == access.identity.executable);
+    std::stop_source stop;
+    stop.request_stop();
+    auto canceled = enumerate_memory(access, ScanControl{stop.get_token()});
+    check(!canceled && canceled.error().id == Error::canceled);
+}
+
+void changes(Target &target, const ProcessAccess &access) {
+    windows::MemoryApi api;
+    api.read = [&](HANDLE handle, LPCVOID pointer, LPVOID bytes, SIZE_T length, SIZE_T *copied) {
+        const BOOL ok = ReadProcessMemory(handle, pointer, bytes, length, copied);
+        check(ok != FALSE);
+        target.protect();
+        return ok;
+    };
+    const auto base = target.layout().base;
+    auto changed = windows::read_bounded(access, base, 1, api);
+    check(changed.status == ReadStatus::changed && changed.bytes.empty() && changed.copied == 1);
+    check(read_memory(access, base, 1).status == ReadStatus::denied);
+}
+
+void stress() {
+    for (int i = 0; i < 30; ++i) {
+        Target target;
+        auto access = target.access();
+        auto stale = access.identity;
+        ++stale.creation_time;
+        auto mismatch = open_process(stale);
+        check(!mismatch && mismatch.error().id == Error::identity_changed);
+        windows::MemoryApi api;
+        if (i % 3 == 0) {
+            api.query = [&](HANDLE handle, LPCVOID address, PMEMORY_BASIC_INFORMATION info,
+                            SIZE_T size) {
+                const auto result = VirtualQueryEx(handle, address, info, size);
+                target.stop();
+                return result;
+            };
+            auto inventory = windows::inventory(access, {}, api);
+            check(!inventory && inventory.error().id == Error::target_exited);
+        } else if (i % 3 == 1) {
+            int queries = 0;
+            api.query = [&](HANDLE handle, LPCVOID address, PMEMORY_BASIC_INFORMATION info,
+                            SIZE_T size) {
+                const auto result = VirtualQueryEx(handle, address, info, size);
+                if (++queries == 2)
+                    target.stop();
+                return result;
+            };
+            auto read = windows::read_bounded(access, target.layout().base, 1, api);
+            check(read.status == ReadStatus::exited && read.bytes.empty());
+        } else {
+            api.read = [&](HANDLE handle, LPCVOID address, LPVOID bytes, SIZE_T length,
+                           SIZE_T *copied) {
+                const BOOL result = ReadProcessMemory(handle, address, bytes, length, copied);
+                target.stop();
+                return result;
+            };
+            auto read = windows::read_bounded(access, target.layout().base, 1, api);
+            check(read.status == ReadStatus::exited && read.bytes.empty());
+        }
+        check(read_memory(access, target.layout().base, 1).status == ReadStatus::exited);
+    }
+}
+}
+
+int wmain(int argc, wchar_t **argv) {
+    using namespace fixture;
+    if (argc == 3 && std::wstring_view(argv[1]) == L"child")
+        return child(argv[2]);
+    if (argc == 2 && std::wstring_view(argv[1]) == L"stress") {
+        stress();
+        return 0;
+    }
+    Target target;
+    auto access = target.access();
+    boundaries(access, target.layout());
+    injected_reads(access, target.layout().base);
+    mappings(access, target.layout());
+    changes(target, access);
+    return 0;
+}

@@ -52,7 +52,7 @@ Result<ProcessAccess> acquire(const ProcessIdentity &expected, Opener open) {
         return std::unexpected(open_error(context, GetLastError()));
     if (auto status = verify_identity(access); !status)
         return std::unexpected(status.error());
-    OwnedHandle reader(open(query_rights | PROCESS_VM_READ, FALSE, expected.pid));
+    OwnedHandle reader(open(memory_rights, FALSE, expected.pid));
     if (!reader) {
         auto error = open_error(context, GetLastError());
         if (error.id != Error::permission_denied)

@@ -27,7 +27,8 @@ HANDLE WINAPI vanished(DWORD, BOOL, DWORD) {
 
 HANDLE WINAPI metadata_only(DWORD rights, BOOL inherit, DWORD pid) {
     check(!inherit);
-    check(rights == windows::query_rights || rights == (windows::query_rights | PROCESS_VM_READ));
+    check(rights == windows::query_rights ||
+          rights == (PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | SYNCHRONIZE));
     if (rights & PROCESS_VM_READ)
         return denied(rights, inherit, pid);
     return OpenProcess(rights, inherit, pid);

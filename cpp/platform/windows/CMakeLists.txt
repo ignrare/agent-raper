@@ -1,4 +1,4 @@
-add_library(agent_windows STATIC process.cpp discovery.cpp)
+add_library(agent_windows STATIC process.cpp discovery.cpp memory.cpp inventory.cpp)
 agent_configure_target(agent_windows)
 target_link_libraries(agent_windows PUBLIC agent_core)
 target_include_directories(agent_windows PUBLIC include)
