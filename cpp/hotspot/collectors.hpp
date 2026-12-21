@@ -1,0 +1,55 @@
+#pragma once
+#include <agent_raper/observations.hpp>
+#include <cstring>
+#include <functional>
+#include <span>
+
+namespace agent_raper::hotspot {
+struct Layout {
+    Family family;
+    GUID jvm;
+    GUID instrument;
+    std::uint32_t environments;
+    std::uint32_t agents;
+    std::size_t callbacks;
+    std::size_t capabilities;
+    std::size_t hook;
+};
+struct Reader {
+    std::function<Result<std::vector<std::byte>>(Address, std::size_t)> fetch;
+    const Inventory &inventory;
+    const Module &jvm;
+    template <typename T> Result<T> value(Address address) const {
+        static_assert(std::is_trivially_copyable_v<T>);
+        if (!address || address % alignof(T) || address > UINTPTR_MAX - sizeof(T))
+            return std::unexpected(failure("Invalid metadata address."));
+        auto data = fetch(address, sizeof(T));
+        if (!data)
+            return std::unexpected(data.error());
+        if (data->size() != sizeof(T))
+            return std::unexpected(failure("Truncated metadata."));
+        T output{};
+        std::memcpy(&output, data->data(), sizeof(T));
+        return output;
+    }
+    Result<std::string> text(Address address) const;
+    static Diagnostic failure(const char *message, Error id = Error::decode_invalid);
+    bool executable(Address address) const;
+};
+template <typename T> T at(std::span<const std::byte> bytes, std::size_t offset) {
+    T result{};
+    if (offset <= bytes.size() && sizeof(T) <= bytes.size() - offset)
+        std::memcpy(&result, bytes.data() + offset, sizeof(T));
+    return result;
+}
+bool contains(const Module &module, Address address, std::size_t length = 1);
+Result<GUID> debug_identity(const Reader &reader, const Module &module);
+const Layout *layout_for(Family family, const GUID &id);
+Option option(std::string_view text, Provenance origin);
+Result<std::vector<Option>> options(const Reader &reader, const Profile &profile, Source source);
+Result<std::vector<ExportFlag>> export_flags(const Reader &reader, const Profile &profile);
+Result<std::vector<Environment>> environments(const Reader &reader, const Layout &layout);
+Result<std::vector<Agent>> agents(const Reader &reader, const Layout &layout);
+Result<std::vector<Instrumentation>> instrumentation(const Reader &reader, const Module &module,
+                                                     std::span<const Environment> records);
+}

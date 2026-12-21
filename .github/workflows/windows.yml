@@ -7,6 +7,8 @@ permissions:
 jobs:
   quality:
     runs-on: windows-2025
+    env:
+      AGENT_REQUIRE_PRIVATE_LAYOUT: '1'
     timeout-minutes: 20
     strategy:
       fail-fast: false

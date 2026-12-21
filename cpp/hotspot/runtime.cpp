@@ -99,7 +99,7 @@ Result<Profile> inspect(const ProcessAccess &process, const Inventory &inventory
     auto fields = decode(image, *table, control);
     if (!fields)
         return std::unexpected(fields.error());
-    Profile profile{std::move(*runtime), std::move(*fields)};
+    Profile profile{std::move(*runtime), std::move(*fields), process.identity};
     const auto klass = profile.lookup("Klass", "_name", false);
     const auto mark = profile.lookup("oopDesc", "_mark", false);
     const auto version = profile.lookup("Abstract_VM_Version", "_vm_major_version", true);

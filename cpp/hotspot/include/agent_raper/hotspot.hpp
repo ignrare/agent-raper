@@ -22,6 +22,7 @@ using Fields = std::map<std::pair<std::string, std::string>, Field>;
 struct Profile {
     Runtime runtime;
     Fields fields;
+    ProcessIdentity target{};
     [[nodiscard]] bool supports(Capability capability) const;
     [[nodiscard]] const Field *lookup(const std::string &owner, const std::string &name,
                                       bool is_static) const;

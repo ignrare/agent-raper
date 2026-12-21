@@ -8,11 +8,12 @@ from pathlib import Path
 
 
 @contextmanager
-def fixture(java, classes, env):
+def fixture(java, classes, env, options=(), token=None, marker=None):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         child = subprocess.Popen(
-            [java, "-Xms16m", "-Xmx64m", "-cp", classes, "CleanFixture"],
+            [java, "-Xms16m", "-Xmx64m", *options, "-cp", classes, "CleanFixture",
+             *([token] if token else [])],
             cwd=root, env=env, stdin=subprocess.DEVNULL
         )
         try:
@@ -22,6 +23,8 @@ def fixture(java, classes, env):
                 if child.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError("Clean JVM failed to start")
                 time.sleep(0.05)
+            if marker and not (root / marker).is_file():
+                raise RuntimeError("The test agent did not start")
             yield str(child.pid), (root / "version").read_text().removeprefix("1.")
         finally:
             (root / "stop").touch()

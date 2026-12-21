@@ -29,3 +29,15 @@ agent_configure_target(hotspot_tests)
 target_link_libraries(hotspot_tests PRIVATE agent_hotspot)
 target_include_directories(hotspot_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/hotspot" "${PROJECT_SOURCE_DIR}/cpp/core")
 add_test(NAME hotspot_contracts COMMAND hotspot_tests)
+
+add_executable(agent_tests agent_tests.cpp)
+agent_configure_target(agent_tests)
+target_link_libraries(agent_tests PRIVATE agent_hotspot)
+target_include_directories(agent_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/platform/windows"
+    "${PROJECT_SOURCE_DIR}/cpp/hotspot")
+add_test(NAME agent_contracts COMMAND agent_tests)
+add_test(NAME live_agent_fixtures
+    COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/tests/integration/agents.py"
+        "${Java_JAVAC_EXECUTABLE}" "${Java_JAVA_EXECUTABLE}"
+        "${PROJECT_SOURCE_DIR}/tests/java/CleanFixture.java" "$<TARGET_FILE:agent_tests>")
+set_tests_properties(live_agent_fixtures PROPERTIES TIMEOUT 150)
