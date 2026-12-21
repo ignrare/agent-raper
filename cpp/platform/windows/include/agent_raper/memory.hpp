@@ -36,6 +36,7 @@ struct Module {
     std::optional<std::wstring> path;
 };
 struct Inventory {
+    ProcessIdentity target{};
     std::vector<Region> regions;
     std::vector<Module> modules;
     std::vector<Diagnostic> limitations;

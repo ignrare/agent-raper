@@ -22,7 +22,7 @@ def fixture(java, classes, env):
                 if child.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError("Clean JVM failed to start")
                 time.sleep(0.05)
-            yield str(child.pid)
+            yield str(child.pid), (root / "version").read_text().removeprefix("1.")
         finally:
             (root / "stop").touch()
             try:
@@ -42,10 +42,14 @@ def main():
            if key.upper() not in {"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS",
                                   "JDK_JAVAC_OPTIONS", "CLASSPATH"}}
     with tempfile.TemporaryDirectory() as classes:
-        subprocess.run([javac, "-d", classes, source], env=env, check=True, timeout=30)
-        with fixture(java, classes, env) as first:
-            with fixture(java.with_name("javaw.exe"), classes, env) as second:
-                subprocess.run([probe, first, second, java], check=True, timeout=15)
+        compiler = subprocess.run([javac, "-version"], env=env, check=True, capture_output=True, timeout=10)
+        flags = [] if b"javac 1.8" in compiler.stdout + compiler.stderr else ["--release", "8", "-Xlint:-options"]
+        subprocess.run([javac, *flags, "-d", classes, source], env=env, check=True, timeout=30)
+        with fixture(java, classes, env) as (first, major):
+            with fixture(java.with_name("javaw.exe"), classes, env) as (second, other):
+                if major != other:
+                    raise RuntimeError("Mismatched Java launchers")
+                subprocess.run([probe, first, second, java, major], check=True, timeout=15)
         subprocess.run([probe, first, second], check=True, timeout=10)
 
 

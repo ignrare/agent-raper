@@ -19,8 +19,25 @@ enum class Status : std::uint32_t {
     invalid_buffer,
     invalid_utf8,
     limit_exceeded,
-    internal
+    internal,
+    invalid_structure
 };
+
+struct TableLayout {
+    std::uint64_t offsets[6];
+    std::uint64_t stride;
+};
+struct DecodedEntry {
+    std::uint64_t owner;
+    std::uint64_t name;
+    std::uint64_t type;
+    std::uint64_t location;
+    std::uint32_t is_static;
+    std::uint32_t end;
+};
+static_assert(sizeof(TableLayout) == 56 && sizeof(DecodedEntry) == 40);
+extern "C" Status agent_decode_entry(BorrowedBuffer input, TableLayout layout, std::uint64_t base,
+                                     std::uint64_t size, DecodedEntry *output) noexcept;
 
 extern "C" Status agent_validate_utf8(BorrowedBuffer input) noexcept;
 }

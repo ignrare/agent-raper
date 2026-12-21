@@ -1,8 +1,53 @@
 #include "memory_fixture.hpp"
+#include <agent_raper/snapshot.hpp>
 #include <algorithm>
+#include <array>
+#include <iostream>
 #include <limits>
 
 namespace fixture {
+void snapshots(const ProcessAccess &access, const Layout &layout) {
+    using Clock = ScanControl::Clock;
+    const auto half = layout.page / 2;
+    const std::array ranges{Range{layout.base, half}, Range{layout.base + half, half}};
+    check(!Snapshot::plan(access, ranges, layout.page - 1));
+    check(!Snapshot::plan(access, ranges, layout.page, 0));
+    auto plan = Snapshot::plan(access, ranges, layout.page, 256);
+    check(plan.has_value());
+    const auto start = Clock::now();
+    auto first = plan->next(access);
+    check(first && *first && first->value().progress.completed == 256 &&
+          first->value().bytes.front() == std::byte{42});
+    std::stop_source source;
+    const auto stop = Clock::now();
+    source.request_stop();
+    auto canceled = plan->next(access, ScanControl{source.get_token()});
+    const auto delay = Clock::now() - stop;
+    check(!canceled && canceled.error().id == Error::canceled && plan->progress().completed == 256);
+    auto timeout = plan->next(access, ScanControl{{}, start});
+    check(!timeout && timeout.error().id == Error::deadline_reached);
+    std::size_t total = 256;
+    while (total < layout.page) {
+        auto chunk = plan->next(access);
+        check(chunk && *chunk && chunk->value().address == layout.base + total);
+        total += chunk->value().bytes.size();
+        check(chunk->value().progress.completed == total &&
+              chunk->value().progress.total == layout.page);
+    }
+    const auto duration = Clock::now() - start;
+    auto end = plan->next(access);
+    check(end && !*end && plan->progress().region == 2);
+    std::cout << "snapshot bytes=" << total << " elapsed_us="
+              << std::chrono::duration_cast<std::chrono::microseconds>(duration).count()
+              << " cancellation_ns="
+              << std::chrono::duration_cast<std::chrono::nanoseconds>(delay).count() << '\n';
+    const Range invalid{layout.base + layout.page - 1, 2};
+    auto split = Snapshot::plan(access, std::span(&invalid, 1), 2);
+    check(split.has_value());
+    auto partial = split->next(access);
+    check(!partial && partial.error().id == Error::read_partial &&
+          split->progress().completed == 0);
+}
 void boundaries(const ProcessAccess &access, const Layout &layout) {
     const auto base = layout.base;
     const auto edge = base + layout.page;
@@ -141,6 +186,7 @@ int wmain(int argc, wchar_t **argv) {
     Target target;
     auto access = target.access();
     boundaries(access, target.layout());
+    snapshots(access, target.layout());
     injected_reads(access, target.layout().base);
     mappings(access, target.layout());
     changes(target, access);

@@ -125,6 +125,7 @@ Result<Inventory> inventory(const ProcessAccess &process, const ScanControl &con
     if (process.read_failure)
         return std::unexpected(*process.read_failure);
     Inventory out;
+    out.target = process.identity;
     auto remaining = path_budget;
     if (auto status = collect_regions(process.handle.get(), out, control, api, remaining); !status)
         return std::unexpected(status.error());

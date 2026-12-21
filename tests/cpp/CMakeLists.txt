@@ -8,7 +8,7 @@ find_package(Java 1.8 REQUIRED COMPONENTS Development)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 add_executable(process_tests process_tests.cpp)
 agent_configure_target(process_tests)
-target_link_libraries(process_tests PRIVATE agent_windows)
+target_link_libraries(process_tests PRIVATE agent_hotspot)
 target_include_directories(process_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/platform/windows")
 add_test(NAME clean_java_processes
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/processes.py"
@@ -23,3 +23,9 @@ target_include_directories(memory_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/platf
 add_test(NAME memory_contracts COMMAND memory_tests)
 add_test(NAME process_exit_stress COMMAND memory_tests stress)
 set_tests_properties(memory_contracts process_exit_stress PROPERTIES TIMEOUT 90)
+
+add_executable(hotspot_tests hotspot_tests.cpp)
+agent_configure_target(hotspot_tests)
+target_link_libraries(hotspot_tests PRIVATE agent_hotspot)
+target_include_directories(hotspot_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/hotspot" "${PROJECT_SOURCE_DIR}/cpp/core")
+add_test(NAME hotspot_contracts COMMAND hotspot_tests)

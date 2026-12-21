@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include <agent_raper/hotspot.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -59,7 +60,7 @@ void access_checks(const ProcessIdentity &identity) {
 }
 
 int wmain(int argc, wchar_t **argv) {
-    check(argc == 3 || argc == 4);
+    check(argc == 3 || argc == 5);
     const std::array<DWORD, 2> ids{std::wcstoul(argv[1], nullptr, 10),
                                    std::wcstoul(argv[2], nullptr, 10)};
     const std::span<const DWORD> scope(ids);
@@ -87,6 +88,29 @@ int wmain(int argc, wchar_t **argv) {
         check(std::filesystem::equivalent(candidate.executable, expected));
         check(candidate.creation_time != 0 && candidate.machine == IMAGE_FILE_MACHINE_AMD64);
         access_checks(candidate);
+        auto access = open_process(candidate);
+        check(access.has_value());
+        auto inventory = enumerate_memory(*access);
+        check(inventory.has_value());
+        auto profile = hotspot::inspect(*access, *inventory);
+        ++inventory->target.creation_time;
+        auto stale = hotspot::inspect(*access, *inventory);
+        check(!stale && stale.error().id == Error::identity_changed);
+        const auto major = std::wcstoul(argv[4], nullptr, 10);
+        auto expected_family = hotspot::family_for(major, IMAGE_FILE_MACHINE_AMD64);
+        if (expected_family) {
+            if (!profile)
+                std::cerr << profile.error().message << '\n';
+            check(profile && profile->runtime.family == *expected_family);
+            check(profile->lookup("Klass", "_name", false) != nullptr);
+            check(profile->lookup("Klass", "_name", true) == nullptr);
+            check(profile->supports(hotspot::Capability::symbol_length));
+            check(profile->supports(hotspot::Capability::security_version) == (major != 8));
+            std::wcout << profile->runtime.vendor << L" " << profile->runtime.version << L" fields "
+                       << profile->fields.size() << L"\n";
+        } else {
+            check(!profile && profile.error().id == Error::unsupported_runtime);
+        }
         const auto before = handles();
         for (int i = 0; i < 10; ++i)
             access_checks(candidate);

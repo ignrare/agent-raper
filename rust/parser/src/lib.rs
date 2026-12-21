@@ -1,4 +1,5 @@
 use std::panic::{UnwindSafe, catch_unwind};
+mod snapshot;
 
 #[repr(C)]
 pub struct BorrowedBuffer {
@@ -17,6 +18,7 @@ enum Status {
     InvalidUtf8 = 3,
     LimitExceeded = 4,
     Internal = 5,
+    InvalidStructure = 6,
 }
 
 fn guarded(operation: impl FnOnce() -> Status + UnwindSafe) -> Status {
