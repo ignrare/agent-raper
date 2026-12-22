@@ -1,4 +1,5 @@
 #include "memory_fixture.hpp"
+#include <agent_raper/signatures.hpp>
 #include <agent_raper/snapshot.hpp>
 #include <algorithm>
 #include <array>
@@ -47,6 +48,39 @@ void snapshots(const ProcessAccess &access, const Layout &layout) {
     auto partial = split->next(access);
     check(!partial && partial.error().id == Error::read_partial &&
           split->progress().completed == 0);
+}
+void signatures(const ProcessAccess &access, const Layout &layout) {
+    using namespace hotspot;
+    auto inventory = enumerate_memory(access);
+    check(inventory.has_value());
+    const std::array ranges{Range{layout.base, layout.page}};
+    constexpr std::string_view token = "fixture-token";
+    constexpr std::u16string_view wide = u"fixture-token";
+    const auto ascii = std::as_bytes(std::span(token));
+    const auto utf16 = std::as_bytes(std::span(wide));
+    std::array rules{
+        Signature{"ascii", 1, Encoding::ascii, {ascii.begin(), ascii.end()}, MEM_PRIVATE},
+        Signature{"wide", 2, Encoding::utf16le, {utf16.begin(), utf16.end()}, MEM_PRIVATE},
+        Signature{"binary", 1, Encoding::binary, {ascii.begin(), ascii.end()}, MEM_PRIVATE},
+        Signature{"library", 1, Encoding::ascii, {ascii.begin(), ascii.end()}, MEM_IMAGE}};
+    auto hits = match_signatures(access, *inventory, ranges, rules);
+    check(hits && hits->size() == 4);
+    check(hits->at(0).id == "ascii" && hits->at(0).origin.address == layout.base + 32);
+    check(hits->at(1).id == "wide" && hits->at(1).origin.address == layout.base + 128);
+    check(hits->at(2).id == "binary" && hits->at(3).id == "binary");
+    check(match_signatures(access, *inventory, {}, rules)->empty());
+    auto limited = match_signatures(access, *inventory, ranges, rules, SignatureBudget{32});
+    check(!limited && limited.error().id == Error::memory_budget_exceeded);
+    const std::array partial{Range{layout.base + layout.page - 1, 2}};
+    auto incomplete = match_signatures(access, *inventory, partial, rules);
+    check(!incomplete && incomplete.error().id == Error::inaccessible_region);
+    std::stop_source stop;
+    stop.request_stop();
+    auto canceled =
+        match_signatures(access, *inventory, ranges, rules, {}, ScanControl{stop.get_token()});
+    check(!canceled && canceled.error().id == Error::canceled);
+    rules.front().pattern.clear();
+    check(!match_signatures(access, *inventory, ranges, rules));
 }
 void boundaries(const ProcessAccess &access, const Layout &layout) {
     const auto base = layout.base;
@@ -186,6 +220,7 @@ int wmain(int argc, wchar_t **argv) {
     Target target;
     auto access = target.access();
     boundaries(access, target.layout());
+    signatures(access, target.layout());
     snapshots(access, target.layout());
     injected_reads(access, target.layout().base);
     mappings(access, target.layout());

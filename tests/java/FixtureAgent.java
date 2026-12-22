@@ -15,6 +15,9 @@ public final class FixtureAgent implements ClassFileTransformer {
 
     private static void start(String mode, Instrumentation instrumentation) throws Exception {
         instrumentation.addTransformer(new FixtureAgent());
+        if ("dynamic".equals(mode)) {
+            instrumentation.retransformClasses(FixtureAgent.class);
+        }
         Files.createFile(Paths.get(mode));
     }
 

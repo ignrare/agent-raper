@@ -29,6 +29,7 @@ struct Region {
     DWORD protection;
     DWORD type;
     std::optional<std::wstring> mapped_file;
+    Address allocation_base{};
 };
 struct Module {
     Address base;

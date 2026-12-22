@@ -1,6 +1,7 @@
 #include "memory_fixture.hpp"
 #include "internal.hpp"
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 
 namespace fixture {
@@ -39,6 +40,12 @@ int child(const wchar_t *name) {
     if (!data)
         return EXIT_FAILURE;
     data[0] = std::byte{42};
+    constexpr char marker[] = "fixture-token";
+    constexpr char embedded[] = "other-fixture-token-example";
+    constexpr char16_t wide[] = u"fixture-token";
+    std::memcpy(data + 32, marker, sizeof(marker));
+    std::memcpy(data + 64, embedded, sizeof(embedded));
+    std::memcpy(data + 128, wide, sizeof(wide));
     data[page - 1] = std::byte{73};
     DWORD prior{};
     check(VirtualProtect(data, page, PAGE_READONLY, &prior) != 0);

@@ -5,6 +5,10 @@
 #include <span>
 
 namespace agent_raper::hotspot {
+struct HistoryLayout {
+    std::uint32_t listener, counter, classes, operations, libraries;
+    std::size_t header;
+};
 struct Layout {
     Family family;
     GUID jvm;
@@ -14,6 +18,7 @@ struct Layout {
     std::size_t callbacks;
     std::size_t capabilities;
     std::size_t hook;
+    HistoryLayout history{};
 };
 struct Reader {
     std::function<Result<std::vector<std::byte>>(Address, std::size_t)> fetch;
@@ -42,6 +47,11 @@ template <typename T> T at(std::span<const std::byte> bytes, std::size_t offset)
         std::memcpy(&result, bytes.data() + offset, sizeof(T));
     return result;
 }
+Result<History> history(const Reader &reader, const Layout &layout, Source source);
+void runtime_evidence(const Reader &reader, const Layout *layout, Observations &out);
+Result<std::vector<NativeObservation>>
+native_evidence(const Inventory &inventory, const Result<std::vector<Environment>> &environments,
+                const ScanControl &control);
 bool contains(const Module &module, Address address, std::size_t length = 1);
 Result<GUID> debug_identity(const Reader &reader, const Module &module);
 const Layout *layout_for(Family family, const GUID &id);

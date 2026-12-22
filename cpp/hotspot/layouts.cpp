@@ -10,7 +10,8 @@ constexpr Layout temurin8u514b01{
     8485688,
     280,
     360,
-    392};
+    392,
+    {8494736, 8484703, 8501512, 8501488, 0, 144}};
 constexpr Layout temurin17_0_21b9{
     Family::jdk17,
     {0x6324868b, 0xf6af, 0x3104, {0x4b, 0x08, 0x38, 0x45, 0xe7, 0x8f, 0xca, 0xa2}},
@@ -19,7 +20,8 @@ constexpr Layout temurin17_0_21b9{
     12062328,
     296,
     376,
-    408};
+    408,
+    {12063092, 12151160, 12126264, 12126232, 12126256, 96}};
 constexpr Layout temurin21_0_13b9{
     Family::jdk21,
     {0x8231e750, 0x784a, 0x971d, {0x23, 0xf8, 0x09, 0x03, 0x48, 0x9c, 0xd0, 0x7a}},
@@ -28,7 +30,8 @@ constexpr Layout temurin21_0_13b9{
     13372960,
     312,
     408,
-    440};
+    440,
+    {13288132, 13374712, 13344784, 13344744, 13344776, 96}};
 }
 const Layout *layout_for(Family family, const GUID &id) {
     for (const auto layout : {&temurin8u514b01, &temurin17_0_21b9, &temurin21_0_13b9})

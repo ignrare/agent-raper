@@ -28,15 +28,18 @@ def main():
         jar = classes / "fixture.jar"
         with zipfile.ZipFile(jar, "w") as archive:
             archive.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n"
-                             "Premain-Class: FixtureAgent\nAgent-Class: FixtureAgent\n\n")
+                             "Premain-Class: FixtureAgent\nAgent-Class: FixtureAgent\n"
+                             "Can-Retransform-Classes: true\n\n")
             archive.write(classes / "FixtureAgent.class", "FixtureAgent.class")
         with fixture(java, temp, env) as (pid, major):
             if major not in {"8", "17", "21"}:
                 return
             run([probe, pid, "clean"])
+        with fixture(java, temp, env, ["-XX:+UnlockDiagnosticVMOptions", "-XX:-LogEvents"]) as (pid, _):
+            run([probe, pid, "no_logs"])
         vm_flags = classes / "fixture.flags"
         vm_flags.write_text("+UseSerialGC\n", encoding="ascii")
-        options = [f"-javaagent:{jar}=private-value", f"-XX:Flags={vm_flags}"]
+        options = [f"-javaagent:{jar}=private-value", f"-XX:Flags={vm_flags}", "-XX:+DisableAttachMechanism"]
         if major != "8":
             argfile = classes / "fixture.args"
             argfile.write_text("-Dfixture.argfile=private-value\n", encoding="ascii")

@@ -106,7 +106,12 @@ Result<Observations> collect(const ProcessAccess &process, const Inventory &inve
                      unsupported,
                      unsupported,
                      std::nullopt,
-                     unsupported};
+                     unsupported,
+                     {{}, unsupported, {}},
+                     {unsupported, unsupported, ChangeEvidence::history_unavailable},
+                     unsupported,
+                     unsupported,
+                     {}};
     if (instrument)
         out.instrument_module = Provenance{Source::module, instrument->base, Extraction::direct};
     if (layout) {
@@ -128,6 +133,11 @@ Result<Observations> collect(const ProcessAccess &process, const Inventory &inve
                     "Instrumentation layout not verified.", Error::feature_unavailable));
         }
     }
+    runtime_evidence(reader, layout, out);
+    auto native = native_evidence(inventory, out.environments, control);
+    if (!native)
+        return std::unexpected(native.error());
+    out.native = std::move(*native);
     if (auto status = control.checkpoint({Stage::inspection, "HotSpot", "observations"}); !status)
         return std::unexpected(status.error());
     if (auto verified = verify_identity(process); !verified)

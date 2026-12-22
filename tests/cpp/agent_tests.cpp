@@ -58,13 +58,47 @@ void live(DWORD pid, std::string_view mode) {
                    value.has_parameters;
         }));
     }
-    check(out.instrument_module.has_value() == (mode != "clean"));
+    check(out.instrument_module.has_value() == (mode == "startup" || mode == "dynamic"));
     if (!out.environments && out.environments.error().id == Error::feature_unavailable) {
         check(!out.agents && !out.instrumentation);
         check(!GetEnvironmentVariableW(L"AGENT_REQUIRE_PRIVATE_LAYOUT", nullptr, 0));
         return;
     }
     check(out.environments && out.agents);
+    if (mode == "no_logs") {
+        check(!out.changes.history && !out.vm_history && !out.dll_history);
+        check(out.changes.evidence == ChangeEvidence::history_unavailable);
+        check(out.agents->empty() && out.environments->empty());
+        return;
+    }
+    if (mode != "clean") {
+        check(std::ranges::any_of(out.native, [&](const NativeObservation &item) {
+            return item.backing == Backing::verified_image &&
+                   item.module == out.instrument_module->address;
+        }));
+    }
+    check(out.attachment.listener.has_value());
+    check(out.changes.history && out.changes.counter && out.vm_history);
+    check(out.dll_history.has_value() == (profile->runtime.family != Family::jdk8));
+    check(out.attachment.dynamic_loads.has_value() == (profile->runtime.family == Family::jdk21));
+    if (out.attachment.dynamic_loads)
+        check(out.attachment.dynamic_loads->size() == static_cast<std::size_t>(mode == "dynamic"));
+    if (mode == "dynamic") {
+        check(out.attachment.listener->state == ListenerState::initialized);
+        check(out.changes.evidence == ChangeEvidence::operation_observed);
+        check(out.changes.counter->value > 0);
+        check(std::ranges::any_of(out.vm_history->events, [](const Event &event) {
+            return event.kind == EventKind::vm_operation && event.subject == "RedefineClasses";
+        }));
+        check(std::ranges::any_of(out.changes.history->events, [](const Event &event) {
+            return event.kind == EventKind::class_operation && event.subject == "FixtureAgent";
+        }));
+    } else {
+        check(out.changes.evidence == ChangeEvidence::no_retained_event);
+    }
+    if (mode == "startup")
+        check(out.attachment.configuration.size() == 1 &&
+              out.attachment.listener->state == ListenerState::inactive);
     if (mode == "clean") {
         check(out.agents->empty() && out.environments->empty() && !out.instrumentation);
         return;

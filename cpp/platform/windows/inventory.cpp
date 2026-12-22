@@ -63,7 +63,8 @@ Result<void> collect_regions(HANDLE handle, Inventory &out, const ScanControl &c
         cursor = base + info.RegionSize;
         if (info.State != MEM_COMMIT)
             continue;
-        Region region{base, info.RegionSize, info.Protect, info.Type, std::nullopt};
+        Region region{base,      info.RegionSize, info.Protect,
+                      info.Type, std::nullopt,    reinterpret_cast<Address>(info.AllocationBase)};
         if (info.Type == MEM_IMAGE || info.Type == MEM_MAPPED) {
             region.mapped_file = lookup_path(remaining, [&](wchar_t *path, DWORD size) {
                 return GetMappedFileNameW(handle, info.BaseAddress, path, size);
