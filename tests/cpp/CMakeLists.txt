@@ -40,10 +40,17 @@ add_test(NAME live_agent_fixtures
     COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/tests/integration/agents.py"
         "${Java_JAVAC_EXECUTABLE}" "${Java_JAVA_EXECUTABLE}"
         "${PROJECT_SOURCE_DIR}/tests/java/CleanFixture.java" "$<TARGET_FILE:agent_tests>")
-set_tests_properties(live_agent_fixtures PROPERTIES TIMEOUT 150)
+set_tests_properties(live_agent_fixtures PROPERTIES TIMEOUT 270)
 
 add_executable(history_tests history_tests.cpp)
 agent_configure_target(history_tests)
 target_link_libraries(history_tests PRIVATE agent_hotspot)
 target_include_directories(history_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/hotspot")
 add_test(NAME history_contracts COMMAND history_tests)
+
+
+add_executable(evidence_tests evidence_tests.cpp)
+agent_configure_target(evidence_tests)
+target_link_libraries(evidence_tests PRIVATE agent_hotspot)
+target_include_directories(evidence_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/hotspot")
+add_test(NAME evidence_contracts COMMAND evidence_tests)

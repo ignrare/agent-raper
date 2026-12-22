@@ -1,5 +1,6 @@
 #include "collectors.hpp"
 #include "internal.hpp"
+#include <agent_raper/evidence.hpp>
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
@@ -33,6 +34,9 @@ void live(DWORD pid, std::string_view mode) {
     auto reports = collect(*access, *inventory, *profile);
     check(reports.has_value());
     const auto &out = *reports;
+    auto evidence_snapshot =
+        evidence::freeze({out, {}, {{Stage::inspection, StageState::completed}}});
+    check(evidence_snapshot && !evidence::correlate(**evidence_snapshot).empty());
     std::cout << mode << '\n';
     describe("arguments", out.arguments);
     describe("flags", out.flags);

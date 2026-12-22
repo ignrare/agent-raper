@@ -137,6 +137,9 @@ Result<History> history(const Reader &reader, const Layout &layout, Source sourc
         auto uptime = at<double>(*bytes, 0);
         if (!std::isfinite(uptime) || uptime < 0 || at<Address>(*bytes, 16) != pos + text_offset)
             return std::unexpected(Reader::failure("Unverified event record."));
+        if (!result.events.empty() && uptime < result.events.back().uptime)
+            return std::unexpected(
+                Reader::failure("Event uptime regressed.", Error::source_conflict));
         const auto data = reinterpret_cast<const char *>(bytes->data() + text_offset);
         const auto end = std::find(data, data + 256, '\0');
         if (end == data + 256)
@@ -155,7 +158,10 @@ Result<History> history(const Reader &reader, const Layout &layout, Source sourc
     auto after = reader.fetch(address, 24);
     if (!after)
         return std::unexpected(after.error());
-    if (*after != *before || global<Address>(reader, slot) != *log)
+    auto current = global<Address>(reader, slot);
+    if (!current)
+        return std::unexpected(current.error());
+    if (*after != *before || *current != *log)
         return std::unexpected(
             Reader::failure("Event log changed during inspection.", Error::source_conflict));
     return result;

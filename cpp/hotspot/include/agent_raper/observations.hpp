@@ -126,6 +126,7 @@ struct NativeObservation {
     Address region;
     std::optional<Address> module;
     std::optional<Address> environment;
+    std::optional<size_t> callback_index{};
 };
 struct Observations {
     Result<std::vector<Option>> arguments;
@@ -140,6 +141,8 @@ struct Observations {
     Result<History> vm_history;
     Result<History> dll_history;
     std::vector<NativeObservation> native;
+    ProcessIdentity target{};
+    Runtime runtime{};
 };
 [[nodiscard]] Result<Observations> collect(const ProcessAccess &process, const Inventory &inventory,
                                            const Profile &profile, const ScanControl &control = {});

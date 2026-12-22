@@ -64,6 +64,10 @@ void logs() {
     lines = {"redefined class name=Test, count=2", "redefined class name=Test, count=1x"};
     auto classes = history(reader, layout, Source::class_log);
     check(classes && classes->events[0].kind == EventKind::other && classes->events[1].count == 2u);
+    next = 0;
+    auto reversed = history(reader, layout, Source::class_log);
+    check(!reversed && reversed.error().id == Error::source_conflict);
+    next = 1;
     changing = true;
     auto race = history(reader, layout, Source::class_log);
     check(!race && race.error().id == Error::source_conflict);
@@ -87,10 +91,11 @@ void native() {
     inventory.regions.push_back(
         {0x20000, 4096, PAGE_EXECUTE_READ, MEM_PRIVATE, std::nullopt, 0x20000});
     Environment environment{};
-    environment.callbacks = {0x10008, 0x20008, 0x30008};
+    environment.callbacks = {0x10008, 0x20008, 0x30008, 0x10008};
     const Result<std::vector<Environment>> environments = std::vector{environment};
     auto observations = native_evidence(inventory, environments, {});
-    check(observations && observations->size() == 4);
+    check(observations && observations->size() == 5);
+    check(observations->at(1).callback_index == 0u && observations->at(4).callback_index == 3u);
     check(observations->at(1).backing == Backing::verified_image &&
           observations->at(1).module == Address{0x10000});
     check(observations->at(2).backing == Backing::private_executable);

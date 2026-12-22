@@ -16,7 +16,8 @@ def main():
                                   "JDK_JAVAC_OPTIONS", "CLASSPATH"}}
 
     def run(command, **kwargs):
-        subprocess.run(command, env=env, check=True, timeout=30, **kwargs)
+        timeout = 90 if command[0] == javac else 30
+        subprocess.run(command, env=env, check=True, timeout=timeout, **kwargs)
 
     with tempfile.TemporaryDirectory() as temp:
         classes = Path(temp)

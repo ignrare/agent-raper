@@ -59,20 +59,37 @@ Result<std::vector<Option>> options(const Reader &reader, const Profile &profile
         (*count && (!*array || *array % 8 || *array > UINTPTR_MAX - 8192)))
         return std::unexpected(Reader::failure("Invalid argument list."));
     std::vector<Option> result;
+    std::vector<std::byte> page;
+    size_t offset = 0;
     for (int index = 0; index < *count; ++index) {
         const auto slot = *array + sizeof(Address) * static_cast<std::size_t>(index);
-        auto pointer = reader.value<Address>(slot);
-        if (!pointer)
-            return std::unexpected(pointer.error());
-        auto text = reader.text(*pointer);
+        if (offset == page.size()) {
+            const auto length =
+                std::min(4096 - slot % 4096, sizeof(Address) * static_cast<size_t>(*count - index));
+            auto chunk = reader.fetch(slot, length);
+            if (!chunk)
+                return std::unexpected(chunk.error());
+            if (chunk->size() != length)
+                return std::unexpected(
+                    Reader::failure("Incomplete argument pointers.", Error::read_partial));
+            page = std::move(*chunk);
+            offset = 0;
+        }
+        auto text = reader.text(at<Address>(page, offset));
+        offset += sizeof(Address);
         if (!text)
             return std::unexpected(text.error());
         if (!args && !text->starts_with("-XX:"))
             text->insert(0, "-XX:");
         result.push_back(option(*text, {source, slot, Extraction::direct}));
     }
-    if (reader.value<Address>(array_field->location) != *array ||
-        reader.value<std::int32_t>(count_field->location) != *count)
+    auto current = reader.value<Address>(array_field->location);
+    if (!current)
+        return std::unexpected(current.error());
+    auto size = reader.value<std::int32_t>(count_field->location);
+    if (!size)
+        return std::unexpected(size.error());
+    if (*current != *array || *size != *count)
         return std::unexpected(
             Reader::failure("Argument metadata changed.", Error::source_conflict));
     return result;

@@ -112,6 +112,8 @@ Result<Observations> collect(const ProcessAccess &process, const Inventory &inve
                      unsupported,
                      unsupported,
                      {}};
+    out.target = profile.target;
+    out.runtime = profile.runtime;
     if (instrument)
         out.instrument_module = Provenance{Source::module, instrument->base, Extraction::direct};
     if (layout) {

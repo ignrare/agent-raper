@@ -35,6 +35,7 @@ native_evidence(const Inventory &inventory, const Result<std::vector<Environment
             return std::unexpected(
                 Reader::failure("Conflicting module bases.", Error::source_conflict));
     }
+    std::map<Address, bool> verified_paths;
     Address previous = 0;
     for (const auto &region : inventory.regions) {
         if (auto status = control.checkpoint(context); !status)
@@ -57,14 +58,16 @@ native_evidence(const Inventory &inventory, const Result<std::vector<Environment
             return std::unexpected(status.error());
         if (env.disposed)
             continue;
-        for (const auto address : env.callbacks) {
+        for (size_t index = 0; index < env.callbacks.size(); ++index) {
+            const auto address = env.callbacks[index];
             if (!address)
                 continue;
             NativeObservation observation{{Source::callback, address, Extraction::direct},
                                           Backing::unresolved,
                                           0,
                                           std::nullopt,
-                                          env.origin.address};
+                                          env.origin.address,
+                                          index};
             auto region = std::ranges::upper_bound(inventory.regions, address, {}, &Region::base);
             if (region != inventory.regions.begin()) {
                 --region;
@@ -76,11 +79,16 @@ native_evidence(const Inventory &inventory, const Result<std::vector<Environment
                     if (region->type == MEM_IMAGE && found != modules.end() &&
                         region->mapped_file) {
                         const auto &module = *found->second;
-                        if (module.path && contains(module, region->base, region->size) &&
-                            same_path(*module.path, *region->mapped_file)) {
-                            observation.module = module.base;
-                            observation.backing = Backing::verified_image;
-                            observation.origin.extraction = Extraction::validated;
+                        if (module.path && contains(module, region->base, region->size)) {
+                            auto [entry, inserted] =
+                                verified_paths.try_emplace(region->base, false);
+                            if (inserted)
+                                entry->second = same_path(*module.path, *region->mapped_file);
+                            if (entry->second) {
+                                observation.module = module.base;
+                                observation.backing = Backing::verified_image;
+                                observation.origin.extraction = Extraction::validated;
+                            }
                         }
                     }
                 }
