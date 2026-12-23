@@ -1,0 +1,8 @@
+add_library(agent_report STATIC report.cpp shell.cpp)
+agent_configure_target(agent_report)
+target_link_libraries(agent_report PUBLIC agent_hotspot PRIVATE ole32)
+target_include_directories(agent_report PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+file(READ MaterialSymbols.LICENSE MATERIAL_LICENSE)
+file(READ shell.html SHELL_TEMPLATE)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS shell.html MaterialSymbols.LICENSE)
+configure_file(resources.in resources.hpp @ONLY)

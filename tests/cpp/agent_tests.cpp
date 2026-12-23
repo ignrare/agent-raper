@@ -1,5 +1,6 @@
 #include "collectors.hpp"
 #include "internal.hpp"
+#include <agent_raper/assessment.hpp>
 #include <agent_raper/evidence.hpp>
 #include <algorithm>
 #include <cstdlib>
@@ -37,6 +38,7 @@ void live(DWORD pid, std::string_view mode) {
     auto evidence_snapshot =
         evidence::freeze({out, {}, {{Stage::inspection, StageState::completed}}});
     check(evidence_snapshot && !evidence::correlate(**evidence_snapshot).empty());
+    check(evidence::assess(**evidence_snapshot).confirmed == 0);
     std::cout << mode << '\n';
     describe("arguments", out.arguments);
     describe("flags", out.flags);

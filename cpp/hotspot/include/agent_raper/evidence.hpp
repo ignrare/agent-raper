@@ -41,14 +41,10 @@ struct Authorization {
 struct Review {
     std::string reason;
 };
-struct ValidatedProof {
-    std::string rule, target;
-    bool production, discriminative, lookalikes_checked, provenance_verified;
-};
 struct Modification {
     std::string verified_change;
 };
-using Basis = std::variant<Insufficient, Authorization, Review, ValidatedProof, Modification>;
+using Basis = std::variant<Insufficient, Authorization, Review, Modification>;
 struct Finding {
     std::optional<Category> primary;
     std::optional<Insufficient> insufficient;

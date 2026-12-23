@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Agent Raper | Scan report</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fafafa;font:14px/1.5 "Segoe UI",sans-serif;display:flex}
+aside{position:sticky;top:0;width:222px;flex:none;height:100dvh;border-right:1px solid #222;padding:24px 14px;display:flex;flex-direction:column;overflow:auto}
+strong{font-size:18px;letter-spacing:-.6px;padding:0 12px 30px}
+nav{display:flex;flex:1;flex-direction:column;gap:4px}
+button{color:#aaa;display:flex;align-items:center;gap:12px;border:0;background:none;font:inherit;padding:10px 12px;cursor:pointer;border-radius:7px}
+button:hover,button[aria-pressed=true]{color:white;background:#181818}
+button:focus-visible{outline:2px solid white}
+button:last-child{margin-top:auto}
+svg{fill:currentColor;width:19px;height:19px}
+main{width:min(100%,900px);min-width:0;margin:0 auto;padding:clamp(24px,6vw,74px);overflow-wrap:anywhere}
+h1{font-size:28px;letter-spacing:-1px;margin:6px 0 24px}
+p,small,pre{color:#aaa}
+small{font-size:11px;letter-spacing:1.6px}
+section{border-top:1px solid #262626;padding-top:12px}
+pre{white-space:pre-wrap;font-size:12px}
+@media(max-width:680px){
+aside{width:64px;padding:18px 8px}
+strong{font-size:0;padding:0 0 20px;text-align:center}
+strong:before{content:"AR";font-size:16px}
+button{font-size:0;gap:0;justify-content:center}
+main{padding:24px 16px}
+}
+</style>
+</head>
+<body>
+<aside><strong>Agent Raper</strong><nav aria-label="Report">$navigation</nav></aside>
+<main>
+<small>LOCAL SCAN REPORT</small>
+<h1>Overview</h1>
+<section aria-live="polite">
+<p id="context"></p>
+<details hidden><summary>Google Material Symbols license</summary><pre>Google Material Symbols. Vector paths extracted from the original SVG files.
+$license</pre></details>
+</section>
+</main>
+<script type="application/json" id="scan">$payload</script>
+<script>
+const scan = JSON.parse(document.getElementById("scan").textContent);
+const buttons = document.querySelectorAll("nav button");
+const groups = [[],["environment_list","vm_export"],["agent_list","jplis","module","arguments","flags"],["listener"],["class_counter","class_log","vm_log"],["mapping","callback","dll_log"],["signature"]];
+function select(index) {
+  buttons.forEach((button,i) => button.setAttribute("aria-pressed",String(i === index)));
+  document.querySelector("h1").textContent = buttons[index].textContent;
+  document.querySelector("details").hidden = index !== 7;
+  let text = scan.process + "  /  JVM " + scan.jvm;
+  if (index === 7) text = "This report is stored on your device.";
+  else if (index) {
+    const related = scan.cases.filter(item => item.category && item.support.some(record => groups[index].includes(record.source)));
+    text = related.length ? related.length + (related.length === 1 ? " related finding" : " related findings") : "No findings in this section.";
+  }
+  document.getElementById("context").textContent = text;
+}
+buttons.forEach((button,i) => {
+  button.title = button.textContent;
+  button.addEventListener("click",() => select(i));
+});
+select(0);
+</script>
+</body>
+</html>

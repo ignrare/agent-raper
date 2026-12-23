@@ -54,3 +54,11 @@ agent_configure_target(evidence_tests)
 target_link_libraries(evidence_tests PRIVATE agent_hotspot)
 target_include_directories(evidence_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/hotspot")
 add_test(NAME evidence_contracts COMMAND evidence_tests)
+
+add_executable(report_tests report_tests.cpp)
+agent_configure_target(report_tests)
+target_link_libraries(report_tests PRIVATE agent_report)
+target_include_directories(report_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/report")
+add_test(NAME offline_report COMMAND "${Python3_EXECUTABLE}" -B
+    "${PROJECT_SOURCE_DIR}/tests/integration/report.py" "$<TARGET_FILE:report_tests>")
+set_tests_properties(offline_report PROPERTIES LABELS report_fixture TIMEOUT 30)

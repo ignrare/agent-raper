@@ -1,5 +1,7 @@
 #include "collectors.hpp"
+#include "rules.hpp"
 #include <agent_raper/evidence.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <source_location>
@@ -120,22 +122,17 @@ void contracts() {
     check(categorize(snapshot, group, Review{"unexpected"}).primary == Category::warning);
     check(categorize(snapshot, group, Modification{"fixture change"}).primary ==
           Category::unattributed_modifications);
-    ValidatedProof proof{"fixture-rule", "fixture-target", true, true, true, true};
-    check(categorize(snapshot, group, proof).primary == Category::confirmed);
-    proof.lookalikes_checked = false;
-    check(!categorize(snapshot, group, proof).primary);
     check(categorize(snapshot, cases[3]).primary == Category::not_verified);
     group.support.push_back(cases[3].support.front());
     auto mixed = categorize(snapshot, group, Review{"unexpected"});
     check(mixed.primary == Category::warning && mixed.partial_coverage);
-    proof.lookalikes_checked = true;
-    check(categorize(snapshot, group, proof).primary == Category::not_verified);
+    check(categorize(snapshot, group, Authorization{"policy", "id"}).primary ==
+          Category::not_verified);
     fixture = sample();
     fixture.observations.attachment.listener =
         std::unexpected(Reader::failure("Changed", Error::source_conflict));
     auto conflict = freeze(fixture);
-    check(conflict &&
-          categorize(**conflict, group, proof).insufficient == Insufficient::contradiction);
+    check(conflict && categorize(**conflict, group).insufficient == Insufficient::contradiction);
 }
 void ownership() {
     auto fixture = sample();
@@ -162,7 +159,120 @@ void ownership() {
     auto two = freeze(fixture);
     check(two && correlate(**two).size() == 6);
 }
+namespace {
+using namespace agent_raper::hotspot::evidence::rules;
+std::optional<Proof> fixture_proof(const agent_raper::hotspot::evidence::Snapshot &snapshot,
+                                   const Case &group) {
+    auto id = group.support.front();
+    auto &env = std::get<Environment>(snapshot.records[id].value);
+    if (!env.version)
+        return {};
+    return Proof{std::to_string(env.version), "fixture", id, group.support.back()};
+}
+constexpr Approval approval{"test.only", 1, "fixture policy", "contracts", "positive", "negative"};
+void regressions(const Rule &rule) {
+    auto f = sample();
+    auto &out = f.observations;
+    out.arguments->push_back(
+        option("-javaagent:profiler.jar", {Source::arguments, 1, Extraction::direct}));
+    out.arguments->push_back(option("-agentlib:jdwp", {Source::arguments, 2, Extraction::direct}));
+    out.flags->push_back(
+        option("-XX:+EnableDynamicAgentLoading", {Source::flags, 3, Extraction::direct}));
+    out.attachment.listener =
+        Listener{{Source::listener, 4, Extraction::direct}, ListenerState::initialized};
+    out.vm_history =
+        std::unexpected(Reader::failure("Logging disabled", Error::feature_unavailable));
+    f.signatures.push_back({{Source::signature, 42, Extraction::direct},
+                            "ordinary-string",
+                            1,
+                            Encoding::ascii,
+                            40,
+                            MEM_PRIVATE});
+    auto frozen = freeze(f);
+    check(frozen.has_value());
+    auto result = assess(**frozen);
+    check(result.incomplete && result.verdict() == "CLEAN" && !result.easter_egg());
+    check(evaluate(**frozen, std::span(&rule, 1), std::span(&approval, 1)).confirmed == 0);
+}
+}
+void rule_contracts() {
+    Rule rule{"test.only",
+              1,
+              State::production,
+              "tests",
+              "exercise policy",
+              "fixture policy",
+              L"fixture",
+              L"17",
+              Attribution::instrumentation,
+              Source::environment_list,
+              Source::jplis,
+              "paired fixture",
+              "profiler",
+              "synthetic",
+              "same owner",
+              "contracts",
+              "positive",
+              "negative",
+              fixture_proof,
+              [](const agent_raper::hotspot::evidence::Snapshot &, const Case &) { return false; }};
+    regressions(rule);
+    auto f = sample();
+    auto &out = f.observations;
+    out.native.clear();
+    out.environments->clear();
+    out.instrumentation->clear();
+    out.attachment.listener = std::unexpected(Reader::failure("Denied", Error::permission_denied));
+    auto run = [&]() {
+        auto frozen = freeze(f);
+        check(frozen.has_value());
+        return evaluate(**frozen, std::span(&rule, 1), std::span(&approval, 1));
+    };
+    check(run().verdict() == "CLEAN");
+    for (unsigned i = 1; i <= 16; ++i) {
+        Environment env{};
+        env.origin = {Source::environment_list, 0x60000 + 256 * i, Extraction::validated};
+        env.storage = 0x80000 + 256 * i + 8;
+        env.version = std::min(i, 15u);
+        out.environments->push_back(env);
+        out.instrumentation->push_back({{Source::jplis, env.storage - 8, Extraction::validated},
+                                        env.origin.address,
+                                        false,
+                                        false});
+        auto result = run();
+        check(result.verdict() == "UNCLEAN" && result.confirmed == std::min(i, 15u) &&
+              result.easter_egg() == (i >= 15));
+        if (i == 11) {
+            rule.outcome = Category::warning;
+            auto warnings = run();
+            check(warnings.verdict() == "CLEAN" &&
+                  std::ranges::count_if(warnings.decisions, [](const Decision &d) {
+                      return d.finding.primary == Category::warning;
+                  }) == 11);
+            rule.outcome = Category::confirmed;
+        }
+    }
+    for (auto state : {State::disabled, State::experimental, State::validated}) {
+        rule.state = state;
+        check(!run().confirmed);
+    }
+    rule.state = State::production;
+    rule.revision = 2;
+    check(!run().confirmed);
+    rule.revision = 1;
+    rule.build = L"21";
+    check(!run().confirmed);
+    rule.build = L"17";
+    rule.independent = rule.required;
+    check(!run().confirmed);
+    rule.independent = Source::jplis;
+    rule.excluded = [](const agent_raper::hotspot::evidence::Snapshot &, const Case &) {
+        return true;
+    };
+    check(!run().confirmed);
+}
 int main() {
+    rule_contracts();
     benchmark();
     contracts();
     ownership();

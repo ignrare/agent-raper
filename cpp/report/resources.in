@@ -1,0 +1,6 @@
+#pragma once
+#include <string_view>
+namespace agent_raper::report {
+inline constexpr std::string_view page=R"template(@SHELL_TEMPLATE@)template";
+inline constexpr std::string_view license=R"license(@MATERIAL_LICENSE@)license";
+}

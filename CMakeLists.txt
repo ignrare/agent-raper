@@ -13,6 +13,7 @@ include(cmake/Rust.cmake)
 add_subdirectory(cpp/core)
 add_subdirectory(cpp/platform/windows)
 add_subdirectory(cpp/hotspot)
+add_subdirectory(cpp/report)
 add_subdirectory(cpp/cli)
 
 add_subdirectory(tests/cpp)

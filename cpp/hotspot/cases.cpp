@@ -117,10 +117,6 @@ Finding categorize(const Snapshot &snapshot, const Case &group, const Basis &bas
     if (auto auth = std::get_if<Authorization>(&basis);
         auth && !auth->policy.empty() && !auth->verified_identity.empty())
         return {Category::legitimate, {}, false};
-    if (auto proof = std::get_if<ValidatedProof>(&basis);
-        proof && !proof->target.empty() && !proof->rule.empty() && proof->production &&
-        proof->discriminative && proof->lookalikes_checked && proof->provenance_verified)
-        return {Category::confirmed, {}, false};
     if (auto reason = std::get_if<Insufficient>(&basis)) {
         if (*reason == Insufficient::coverage || *reason == Insufficient::contradiction)
             return {Category::not_verified, *reason, true};
