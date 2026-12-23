@@ -3,7 +3,7 @@
 #include <map>
 
 namespace agent_raper::hotspot {
-enum class Family { jdk8, jdk17, jdk21 };
+enum class Family { jdk8, jdk17, jdk21, jdk25 };
 enum class Capability { symbol_length, security_version };
 struct Runtime {
     Module image;
@@ -11,6 +11,10 @@ struct Runtime {
     std::wstring version;
     Family family;
     USHORT machine;
+};
+struct Inspection {
+    std::string stage = "Process identity";
+    std::wstring vendor, version;
 };
 struct Field {
     std::string type;
@@ -29,5 +33,5 @@ struct Profile {
 };
 [[nodiscard]] Result<Family> family_for(unsigned major, USHORT machine);
 [[nodiscard]] Result<Profile> inspect(const ProcessAccess &process, const Inventory &inventory,
-                                      const ScanControl &control = {});
+                                      const ScanControl &control = {}, Inspection *trace = nullptr);
 }

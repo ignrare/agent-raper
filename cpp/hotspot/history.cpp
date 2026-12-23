@@ -184,15 +184,19 @@ void runtime_evidence(const Reader &reader, const Layout *layout, Observations &
     }
     if (!layout)
         return;
-    out.attachment.listener = listener(reader, *layout);
+    out.attachment.listener = reader.measure(out, "listener", "private listener state",
+                                             [&] { return listener(reader, *layout); });
     if (out.agents && layout->family == Family::jdk21) {
         auto &loads = out.attachment.dynamic_loads.emplace();
         for (const auto &agent : *out.agents)
             if (agent.loaded && agent.dynamic.value_or(false))
                 loads.push_back(agent.origin);
     }
-    out.changes.counter = counter(reader, *layout);
-    out.changes.history = history(reader, *layout, Source::class_log);
+    out.changes.counter = reader.measure(out, "class_counter", "private class counter",
+                                         [&] { return counter(reader, *layout); });
+    out.changes.history = reader.measure(out, "class_log", "retained class log", [&] {
+        return history(reader, *layout, Source::class_log);
+    });
     if (out.changes.history)
         out.changes.evidence = ChangeEvidence::no_retained_event;
     if ((out.changes.counter && out.changes.counter->value) ||
@@ -201,12 +205,14 @@ void runtime_evidence(const Reader &reader, const Layout *layout, Observations &
              return event.kind == EventKind::class_operation;
          })))
         out.changes.evidence = ChangeEvidence::operation_observed;
-    out.vm_history = history(reader, *layout, Source::vm_log);
+    out.vm_history = reader.measure(out, "vm_log", "retained VM log",
+                                    [&] { return history(reader, *layout, Source::vm_log); });
     if (out.changes.evidence != ChangeEvidence::operation_observed && out.vm_history &&
         std::ranges::any_of(out.vm_history->events, [](const Event &event) {
             return event.kind == EventKind::vm_operation && event.subject == "RedefineClasses";
         }))
         out.changes.evidence = ChangeEvidence::operation_requested;
-    out.dll_history = history(reader, *layout, Source::dll_log);
+    out.dll_history = reader.measure(out, "dll_log", "retained native library log",
+                                     [&] { return history(reader, *layout, Source::dll_log); });
 }
 }

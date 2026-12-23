@@ -84,7 +84,9 @@ void gates() {
     check(family_for(17, IMAGE_FILE_MACHINE_AMD64) == Family::jdk17);
     check(family_for(21, IMAGE_FILE_MACHINE_AMD64) == Family::jdk21);
     check(!family_for(11, IMAGE_FILE_MACHINE_AMD64));
-    check(!family_for(25, IMAGE_FILE_MACHINE_AMD64));
+    check(family_for(25, IMAGE_FILE_MACHINE_AMD64) == Family::jdk25);
+    check(!family_for(26, IMAGE_FILE_MACHINE_AMD64));
+    check(!family_for(25, IMAGE_FILE_MACHINE_I386));
     check(!family_for(21, IMAGE_FILE_MACHINE_I386));
     Profile profile{};
     profile.runtime.family = Family::jdk17;

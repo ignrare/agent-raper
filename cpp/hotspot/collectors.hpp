@@ -24,6 +24,38 @@ struct Reader {
     std::function<Result<std::vector<std::byte>>(Address, std::size_t)> fetch;
     const Inventory &inventory;
     const Module &jvm;
+    struct Usage {
+        size_t reads{}, bytes{};
+    };
+    const Usage *usage{};
+    template <class F>
+    auto measure(Observations &out, const char *id, const char *capability, F collect) const {
+        CollectorRun run{id, capability};
+        const auto start = ScanControl::Clock::now();
+        auto before = usage ? *usage : Usage{};
+        auto value = collect();
+        if (usage) {
+            run.reads = usage->reads - before.reads;
+            run.bytes_requested = usage->bytes - before.bytes;
+        }
+        run.elapsed =
+            std::chrono::duration_cast<std::chrono::nanoseconds>(ScanControl::Clock::now() - start);
+        if (!value) {
+            const auto &error = value.error();
+            run.status = Execution::failed;
+            run.failed_stage = error.system_error ? "memory read" : "validation";
+            run.reason = error.message;
+            if (error.system_error)
+                run.windows_error = error.system_error->value();
+        } else if constexpr (requires { value->events.size(); })
+            run.observations = value->events.size();
+        else if constexpr (requires { value->size(); })
+            run.observations = value->size();
+        else
+            run.observations = 1;
+        out.collectors.push_back(std::move(run));
+        return value;
+    }
     template <typename T> Result<T> value(Address address) const {
         static_assert(std::is_trivially_copyable_v<T>);
         if (!address || address % alignof(T) || address > UINTPTR_MAX - sizeof(T))

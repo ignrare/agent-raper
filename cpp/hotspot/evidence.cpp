@@ -70,7 +70,7 @@ Result<Evidence> freeze(const Fixture &fixture) {
         target.executable.empty() || target.machine != IMAGE_FILE_MACHINE_AMD64 ||
         target.machine != runtime.machine || !runtime.image.base || !runtime.image.size ||
         runtime.vendor.empty() || runtime.version.empty() || runtime.family < Family::jdk8 ||
-        runtime.family > Family::jdk21)
+        runtime.family > Family::jdk25)
         b.valid = false;
     if (!fixture.stages.contains(Stage::inspection))
         b.valid = false;

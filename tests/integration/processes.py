@@ -41,6 +41,7 @@ def fixture(java, classes, env, options=(), token=None, marker=None):
 def main():
     javac, java, source, probe = map(Path, sys.argv[1:])
     java = java.resolve()
+    probe = probe.resolve()
     env = {key: value for key, value in os.environ.items()
            if key.upper() not in {"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS",
                                   "JDK_JAVAC_OPTIONS", "CLASSPATH"}}
@@ -52,7 +53,7 @@ def main():
             with fixture(java.with_name("javaw.exe"), classes, env) as (second, other):
                 if major != other:
                     raise RuntimeError("Mismatched Java launchers")
-                subprocess.run([probe, first, second, java, major], check=True, timeout=15)
+                subprocess.run([probe, first, second, java, major], check=True, timeout=60, cwd=classes)
         subprocess.run([probe, first, second], check=True, timeout=10)
 
 

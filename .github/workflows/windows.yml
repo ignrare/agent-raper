@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: ['8.0.514+1', '17.0.21+9', '21.0.13+9.0.LTS']
+        java: ['8.0.514+1', '17.0.21+9', '21.0.13+9.0.LTS', '25']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -37,3 +37,12 @@ jobs:
       - run: cmake --workflow --preset asan
       - name: Validate registered offline report fixtures
         run: ctest --test-dir build/windows -C Release -L report_fixture --output-on-failure --no-tests=ignore
+      - name: Package verified desktop
+        if: matrix.java == '21.0.13+9.0.LTS'
+        run: ./tools/package.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.java == '21.0.13+9.0.LTS'
+        with:
+          name: Agent-Raper-1.0-x64
+          path: build/Agent-Raper-1.0-x64.zip*
+          if-no-files-found: error

@@ -11,8 +11,11 @@ struct Assessment {
     std::vector<Decision> decisions;
     bool incomplete{};
     size_t confirmed{};
+    bool policy_available{};
     [[nodiscard]] std::string_view verdict() const {
-        return confirmed ? "UNCLEAN" : "CLEAN";
+        if (confirmed)
+            return "UNCLEAN";
+        return incomplete || !policy_available ? "INCONCLUSIVE" : "CLEAN";
     }
     [[nodiscard]] bool easter_egg() const {
         return confirmed >= 15;

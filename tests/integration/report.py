@@ -42,8 +42,12 @@ with tempfile.TemporaryDirectory() as folder:
     assert shell.tags.count("script") == 2 and "default-src 'none'" in html
     assert "url(" not in html and "@import" not in html and "fetch(" not in html
     report = json.loads(raw)
-    assert list(report) == ["schema", "process", "jvm", "verdict", "incomplete", "confirmed", "stages", "cases"]
-    assert report["schema"] == 1 and report["process"] == 'odd"名<script>&.exe'
-    assert report["incomplete"] and report["verdict"] == "CLEAN" and report["confirmed"] == 0
+    assert list(report) == ["schema", "process", "pid", "vendor", "jvm", "verdict", "incomplete", "confirmed", "policy_available", "runtime_support", "collectors", "stages", "cases"]
+    assert report["pid"] == 123 and report["vendor"] == "fixture"
+    assert report["collectors"] == [dict(id="listener", status="failed", requires="listener metadata",
+                                         observations=0, failed_stage="memory read", windows_error=5,
+                                         reason="Access denied.", duration_ns=123, reads=1, bytes_requested=4)]
+    assert report["schema"] == 2 and report["process"] == 'odd"名<script>&.exe'
+    assert report["incomplete"] and report["verdict"] == "INCONCLUSIVE" and report["confirmed"] == 0
     assert [item["category"] for item in report["cases"]] == [None, "not_verified", None]
     assert report["cases"][1]["support"][0]["available"] is False

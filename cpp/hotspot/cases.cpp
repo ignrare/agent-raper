@@ -37,6 +37,7 @@ std::vector<Case> correlate(const Snapshot &snapshot) {
         if (auto link = std::get_if<Instrumentation>(&record.value))
             owners.emplace(link->environment, link->origin.address);
     std::vector<Case> cases;
+    std::optional<size_t> layout_failure;
     std::map<std::pair<Attribution, Address>, size_t> entities;
     std::map<std::tuple<size_t, Source, Address>, size_t> dependencies;
     std::map<std::tuple<Address, std::string, unsigned, Encoding>, size_t> matches;
@@ -47,6 +48,13 @@ std::vector<Case> correlate(const Snapshot &snapshot) {
         Address entity = 0;
         Address environment = 0;
         size_t index = cases.size();
+        const auto error = std::get_if<Diagnostic>(&record.value);
+        const bool shared_layout = error && error->context.scope == "private_layout";
+        if (shared_layout) {
+            if (!layout_failure)
+                layout_failure = index;
+            index = *layout_failure;
+        }
         if (auto env = std::get_if<Environment>(&record.value))
             environment = env->origin.address;
         if (auto link = std::get_if<Instrumentation>(&record.value))
@@ -84,6 +92,8 @@ std::vector<Case> correlate(const Snapshot &snapshot) {
         auto &group = cases[index];
         group.support.push_back(record.id);
         auto source = record.source == Source::callback ? Source::environment_list : record.source;
+        if (shared_layout)
+            source = Source::environment_list;
         auto [it, inserted] = dependencies.try_emplace(
             {index, source, source == Source::environment_list ? environment : entity},
             group.dependencies.size());

@@ -128,6 +128,15 @@ struct NativeObservation {
     std::optional<Address> environment;
     std::optional<size_t> callback_index{};
 };
+enum class Execution { completed, skipped, failed, partial, not_applicable };
+struct CollectorRun {
+    std::string id, requires_feature;
+    Execution status = Execution::completed;
+    std::string failed_stage, reason;
+    std::optional<int> windows_error;
+    size_t observations{}, reads{}, bytes_requested{};
+    std::chrono::nanoseconds elapsed{};
+};
 struct Observations {
     Result<std::vector<Option>> arguments;
     Result<std::vector<Option>> flags;
@@ -143,6 +152,8 @@ struct Observations {
     std::vector<NativeObservation> native;
     ProcessIdentity target{};
     Runtime runtime{};
+    std::vector<CollectorRun> collectors{};
+    bool private_layout{};
 };
 [[nodiscard]] Result<Observations> collect(const ProcessAccess &process, const Inventory &inventory,
                                            const Profile &profile, const ScanControl &control = {});

@@ -39,6 +39,11 @@ bool independent(const Snapshot &snapshot, const Case &group, const Rule &rule,
 Assessment evaluate(const Snapshot &snapshot, std::span<const Rule> catalog,
                     std::span<const Approval> approvals) {
     Assessment result;
+    const auto &observations = snapshot.fixture.observations;
+    result.incomplete = observations.collectors.empty();
+    for (const auto &run : observations.collectors)
+        if (run.status != Execution::completed && run.status != Execution::not_applicable)
+            result.incomplete = true;
     std::vector<const Rule *> active;
     for (const auto &rule : catalog) {
         Approval required{rule.id,     rule.revision, rule.policy,

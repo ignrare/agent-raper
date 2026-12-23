@@ -33,7 +33,7 @@ def main():
                              "Can-Retransform-Classes: true\n\n")
             archive.write(classes / "FixtureAgent.class", "FixtureAgent.class")
         with fixture(java, temp, env) as (pid, major):
-            if major not in {"8", "17", "21"}:
+            if major not in {"8", "17", "21","25"}:
                 return
             run([probe, pid, "clean"])
         with fixture(java, temp, env, ["-XX:+UnlockDiagnosticVMOptions", "-XX:-LogEvents"]) as (pid, _):

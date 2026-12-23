@@ -14,7 +14,19 @@ nav{display:flex;flex:1;flex-direction:column;gap:4px}
 button{color:#aaa;display:flex;align-items:center;gap:12px;border:0;background:none;font:inherit;padding:10px 12px;cursor:pointer;border-radius:7px}
 button:hover,button[aria-pressed=true]{color:white;background:#181818}
 button:focus-visible{outline:2px solid white}
-button:last-child{margin-top:auto}
+nav button:last-child{margin-top:auto}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.card,article{background:#101010;border:1px solid #242424;border-radius:12px;padding:20px;grid-column:span 2}
+.card:nth-child(n+4){grid-column:span 3}
+.card b{display:block;font-size:34px}
+.card:nth-child(1){color:#83bdff}.card:nth-child(2){color:#ffda77}.card:nth-child(3){color:#ff8888}
+#verdict{text-align:center;padding:26px;margin:16px 0;border-radius:12px;font-size:32px;font-weight:700;color:black;background:#68de99}
+#verdict.bad{background:#ff7777}
+#verdict.unknown{background:#222;color:white;font-size:clamp(16px,4vw,30px)}
+summary{cursor:pointer;padding:12px 0}
+article,select{margin:12px 0}
+select{background:#151515;color:white;padding:8px;border:1px solid #444;border-radius:6px}
+@media(max-width:540px){.cards{display:block}.card{margin-bottom:8px;padding:10px}.card b{font-size:22px}}
 svg{fill:currentColor;width:19px;height:19px}
 main{width:min(100%,900px);min-width:0;margin:0 auto;padding:clamp(24px,6vw,74px);overflow-wrap:anywhere}
 h1{font-size:28px;letter-spacing:-1px;margin:6px 0 24px}
@@ -38,26 +50,115 @@ main{padding:24px 16px}
 <h1>Overview</h1>
 <section aria-live="polite">
 <p id="context"></p>
+<div id="content">Report data unavailable.</div>
+<div id="docs" hidden>
+<h2>Reading your results</h2>
+<p>Each number counts distinct cases. A case may appear in several sections when evidence overlaps.</p>
+<p>Legitimate means verified and allowed. Warnings deserve review. Confirmed means a validated rule found a specific prohibited change. Inaccessible / Not verified means a check could not be trusted or completed. Unattributed modifications are observed changes whose cause is unknown.</p>
+<h2>What the verdict means</h2>
+<p>CLEAN requires adequate coverage under an approved policy and no confirmed violation. UNCLEAN means at least one confirmed violation. INCONCLUSIVE means the policy or checks were insufficient. Missing access does not imply wrongdoing.</p>
+<p>Several skipped checks may share one missing prerequisite. They count once in the overview. Coverage lists every collector separately. Read counts measure requests to the metadata reader. Inventory analysis uses data acquired earlier.</p>
+<h2>Understanding evidence</h2>
+<p>JVMTI is Java's tooling interface. Java agents can profile or debug programs. Attach lets tools connect to a running JVM. Class changes can come from normal instrumentation. None of these alone proves cheating.</p>
+<p>Memory may be protected or change during a scan. A signature is a pattern that may also occur in ordinary software. Open a section and compare the sources, limitations and conclusion before acting.</p>
+<h2>Privacy</h2><p>HTML and JSON stay on this computer. They include the executable name and Java version. Review them before sharing. Raw memory and full executable paths are omitted.</p>
+</div>
 <details hidden><summary>Google Material Symbols license</summary><pre>Google Material Symbols. Vector paths extracted from the original SVG files.
 $license</pre></details>
 </section>
 </main>
 <script type="application/json" id="scan">$payload</script>
 <script>
-const scan = JSON.parse(document.getElementById("scan").textContent);
+let scan;
+try { scan = JSON.parse(document.getElementById("scan").textContent); } catch { scan = null; }
+const content=document.getElementById("content");
+const labels={legitimate:"Legitimate",warning:"Warnings",confirmed:"Confirmed",not_verified:"Inaccessible / Not verified",unattributed_modifications:"Unattributed modifications"};
+function append(parent,tag,text,cls=""){
+  const el=document.createElement(tag);
+  el.className=cls;
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function overview(){
+  const counts=Object.fromEntries(Object.keys(labels).map(key=>[key,0]));
+  for(const item of scan.cases) if(Object.hasOwn(counts,item.category)) counts[item.category]++;
+  const expected=scan.confirmed?"UNCLEAN":scan.incomplete===false&&scan.policy_available===true&&scan.collectors?.length?"CLEAN":"INCONCLUSIVE";
+  if(counts.confirmed!==scan.confirmed || scan.verdict!==expected){
+    content.textContent="Inconsistent report data.";
+    return;
+  }
+  const cards=append(content,"div","","cards");
+  for(const [key,label] of Object.entries(labels)){
+    const card=append(cards,"div","","card");
+    append(card,"b",counts[key]);
+    append(card,"span",label);
+  }
+  append(content,"div",scan.verdict,scan.confirmed?"bad":expected==="INCONCLUSIVE"?"unknown":"").id="verdict";
+  if(scan.confirmed>=15) append(content,"p","your cheat has more red flags than actual features, uninstall that shit rn son");
+  if(!scan.policy_available)append(content,"p","No approved detection policy is available. This scan cannot establish a clean result.");
+  const runs=Array.isArray(scan.collectors)?scan.collectors:[];
+  const coverage=append(content,"details","");
+  append(coverage,"summary","Collector coverage · "+runs.filter(r=>r.status==="completed").length+" of "+runs.length+" completed");
+  append(coverage,"p",scan.runtime_support==="verified_private_layout"?"Verified private JVM layout":"Exported JVM metadata only");
+  for(const run of runs){
+    const row=append(coverage,"article","");
+    append(row,"b",run.id+" · "+run.status);
+    append(row,"p","Requires "+run.requires+".");
+    if(run.reason)append(row,"p",[run.failed_stage,run.reason,run.windows_error!=null?"Windows error "+run.windows_error:""].filter(Boolean).join(" · "));
+    append(row,"p",run.observations+" observations · "+run.reads+" reads · "+run.bytes_requested+" bytes requested · "+(run.duration_ns/1e6).toFixed(3)+" ms");
+  }
+}
 const buttons = document.querySelectorAll("nav button");
 const groups = [[],["environment_list","vm_export"],["agent_list","jplis","module","arguments","flags"],["listener"],["class_counter","class_log","vm_log"],["mapping","callback","dll_log"],["signature"]];
+function details(index){
+  const filter=append(content,"select","");
+  filter.setAttribute("aria-label","Classification");
+  for(const [key,label] of Object.entries({all:"All observations",...labels,unknown:"Unresolved"})) append(filter,"option",label).value=key;
+  const list=append(content,"div","");
+  function render(){
+    list.replaceChildren();
+    const results=scan.cases.filter(item=>(filter.value==="all"||filter.value===(item.category??"unknown"))&&item.support.some(record=>groups[index].includes(record.source)));
+    if(!results.length) append(list,"p","No matching observations.");
+    let offset=0;
+    function more(){
+      for(const item of results.slice(offset,offset+30)){
+        const row=append(list,"article","");
+        append(row,"b",labels[item.category]??"Unresolved");
+        append(row,"h3",[...new Set(item.support.map(r=>r.observation||"Observation"))].join(", "));
+        const sources=[...new Set(item.support.map(r=>r.source.replaceAll("_"," ")))];
+        append(row,"p","Evidence from "+sources.join(", ")+".");
+        append(row,"p",item.support.filter(r=>r.available).length+" observed records. "+(item.partial?"Some reads could not be verified.":""));
+        if(item.support.some(r=>r.repeated))append(row,"p","Repeated reads agreed for the supporting metadata.");
+        if(!item.partial)append(row,"p",index===5?"Normal Java compilation can create executable memory.":"Ordinary Java activity, profiling or debugging may explain this evidence.");
+        append(row,"p","Attribution is "+(item.attribution||"unresolved")+". "+(item.rule?"Rule "+item.rule+" revision "+item.revision+".":"No policy violation established."));
+        append(row,"p",item.insufficient?"Limited by "+item.insufficient+".":"Review the evidence in context.");
+      }
+      offset+=30;
+      if(offset<results.length){
+        const next=append(list,"button","Show more");
+        next.onclick=()=>{next.remove();more();};
+      }
+    }
+    more();
+  }
+  filter.onchange=render;
+  render();
+}
 function select(index) {
   buttons.forEach((button,i) => button.setAttribute("aria-pressed",String(i === index)));
   document.querySelector("h1").textContent = buttons[index].textContent;
   document.querySelector("details").hidden = index !== 7;
-  let text = scan.process + "  /  JVM " + scan.jvm;
-  if (index === 7) text = "This report is stored on your device.";
-  else if (index) {
-    const related = scan.cases.filter(item => item.category && item.support.some(record => groups[index].includes(record.source)));
-    text = related.length ? related.length + (related.length === 1 ? " related finding" : " related findings") : "No findings in this section.";
+  document.getElementById("docs").hidden=index!==7;
+  content.replaceChildren();
+  if(index===7)return;
+  if(scan?.schema!==2||!Array.isArray(scan.cases)||!scan.cases.every(item=>Array.isArray(item?.support)&&item.support.every(r=>typeof r?.source==="string"))){
+    content.textContent="Report data unavailable.";return;
   }
-  document.getElementById("context").textContent = text;
+  const identity=[scan.process,scan.pid&&"PID "+scan.pid,scan.vendor,"JVM "+scan.jvm].filter(Boolean);
+  if(scan.incomplete)identity.push("Incomplete coverage");
+  document.getElementById("context").textContent=identity.join("  /  ");
+  if(index===0)overview();else details(index);
 }
 buttons.forEach((button,i) => {
   button.title = button.textContent;

@@ -62,3 +62,15 @@ target_include_directories(report_tests PRIVATE "${PROJECT_SOURCE_DIR}/cpp/repor
 add_test(NAME offline_report COMMAND "${Python3_EXECUTABLE}" -B
     "${PROJECT_SOURCE_DIR}/tests/integration/report.py" "$<TARGET_FILE:report_tests>")
 set_tests_properties(offline_report PROPERTIES LABELS report_fixture TIMEOUT 30)
+add_test(NAME desktop_render COMMAND agent_desktop --self-test)
+add_executable(flow_tests flow_tests.cpp)
+agent_configure_target(flow_tests)
+target_link_libraries(flow_tests PRIVATE scan_flow)
+add_test(NAME desktop_flow COMMAND "${Python3_EXECUTABLE}" -B
+    "${PROJECT_SOURCE_DIR}/tests/integration/processes.py"
+    "${Java_JAVAC_EXECUTABLE}" "${Java_JAVA_EXECUTABLE}"
+    "${PROJECT_SOURCE_DIR}/tests/java/CleanFixture.java" "$<TARGET_FILE:flow_tests>")
+set_tests_properties(desktop_flow desktop_render PROPERTIES TIMEOUT 120)
+find_program(NODE_EXECUTABLE node REQUIRED)
+add_test(NAME report_views COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/views.js" "${PROJECT_SOURCE_DIR}/cpp/report/shell.html")
+set_tests_properties(report_views PROPERTIES LABELS report_fixture TIMEOUT 30)

@@ -38,10 +38,38 @@ void live(DWORD pid, std::string_view mode) {
     auto evidence_snapshot =
         evidence::freeze({out, {}, {{Stage::inspection, StageState::completed}}});
     check(evidence_snapshot && !evidence::correlate(**evidence_snapshot).empty());
-    check(evidence::assess(**evidence_snapshot).confirmed == 0);
+    auto assessment = evidence::assess(**evidence_snapshot);
+    check(assessment.confirmed == 0 && assessment.verdict() == "INCONCLUSIVE");
+    const auto &runs = out.collectors;
+    auto find_run = [&](std::string_view id) -> const CollectorRun & {
+        auto it = std::ranges::find(runs, id, &CollectorRun::id);
+        check(it != runs.end());
+        return *it;
+    };
+    check(out.arguments && find_run("arguments").reads > 0 &&
+          find_run("arguments").observations == out.arguments->size());
+    check(find_run("signature").status == Execution::skipped);
+    if (!out.private_layout) {
+        const auto &gate = find_run("private_layout");
+        std::cout << gate.failed_stage << " " << gate.reason << '\n';
+        check(gate.status == Execution::failed && !gate.reason.empty());
+        check(std::ranges::count_if(runs, [](const auto &run) {
+                  return run.failed_stage == "private_layout" && run.status == Execution::skipped &&
+                         !run.reads && !run.bytes_requested;
+              }) == 8);
+        if (out.instrument_module) {
+            check(std::ranges::count_if(assessment.decisions, [](const auto &decision) {
+                      return decision.finding.primary == evidence::Category::not_verified &&
+                             decision.group.support.size() == 8 &&
+                             decision.group.dependencies.size() == 1;
+                  }) == 1);
+        }
+    } else
+        check(find_run("agent_list").reads > 0);
     std::cout << mode << '\n';
     describe("arguments", out.arguments);
     describe("flags", out.flags);
+    describe("exports", out.exports);
     describe("environments", out.environments);
     describe("agents", out.agents);
     describe("instrumentation", out.instrumentation);
@@ -65,6 +93,11 @@ void live(DWORD pid, std::string_view mode) {
         }));
     }
     check(out.instrument_module.has_value() == (mode == "startup" || mode == "dynamic"));
+    if (profile->runtime.family == Family::jdk25) {
+        check(!out.environments && !out.agents && !out.instrumentation && !out.changes.history);
+        check(evidence::assess(**evidence_snapshot).incomplete);
+        return;
+    }
     if (!out.environments && out.environments.error().id == Error::feature_unavailable) {
         check(!out.agents && !out.instrumentation);
         check(!GetEnvironmentVariableW(L"AGENT_REQUIRE_PRIVATE_LAYOUT", nullptr, 0));

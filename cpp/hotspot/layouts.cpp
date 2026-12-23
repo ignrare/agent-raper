@@ -46,21 +46,20 @@ bool contains(const Module &module, Address address, std::size_t length) {
 }
 
 Result<GUID> debug_identity(const Reader &reader, const Module &module) {
-    auto unavailable = []() {
-        return std::unexpected(Reader::failure("No verified private layout for this image.",
-                                               Error::feature_unavailable));
+    auto unavailable = [](const char *reason) {
+        return std::unexpected(Reader::failure(reason, Error::feature_unavailable));
     };
     if (!contains(module, module.base, sizeof(IMAGE_DOS_HEADER)))
-        return unavailable();
+        return unavailable("DOS header outside image.");
     auto dos = reader.value<IMAGE_DOS_HEADER>(module.base);
     if (!dos)
         return std::unexpected(dos.error());
     if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 64 ||
         static_cast<DWORD>(dos->e_lfanew) >= module.size)
-        return unavailable();
+        return unavailable("Invalid DOS signature or PE header offset.");
     auto header = module.base + static_cast<DWORD>(dos->e_lfanew);
     if (!contains(module, header, sizeof(IMAGE_NT_HEADERS64)))
-        return unavailable();
+        return unavailable("PE header outside image.");
     auto nt = reader.value<IMAGE_NT_HEADERS64>(header);
     if (!nt)
         return std::unexpected(nt.error());
@@ -68,12 +67,12 @@ Result<GUID> debug_identity(const Reader &reader, const Module &module) {
         nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
         nt->OptionalHeader.SizeOfImage != module.size ||
         nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG)
-        return unavailable();
+        return unavailable("Image metadata or debug directory count failed PE validation.");
     const auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
     if (!dir.VirtualAddress || dir.Size > 32 * sizeof(IMAGE_DEBUG_DIRECTORY) ||
         dir.Size % sizeof(IMAGE_DEBUG_DIRECTORY) || dir.VirtualAddress >= module.size ||
         dir.Size > module.size - dir.VirtualAddress)
-        return unavailable();
+        return unavailable("Missing or invalid debug directory range.");
     std::optional<GUID> id;
     for (std::size_t offset = 0; offset < dir.Size; offset += sizeof(IMAGE_DEBUG_DIRECTORY)) {
         auto record =
@@ -84,16 +83,16 @@ Result<GUID> debug_identity(const Reader &reader, const Module &module) {
             continue;
         if (id || !record->AddressOfRawData || record->AddressOfRawData >= module.size ||
             record->SizeOfData < 24 || record->SizeOfData > module.size - record->AddressOfRawData)
-            return unavailable();
+            return unavailable("Duplicate or invalid CodeView record.");
         auto data = reader.fetch(module.base + record->AddressOfRawData, 24);
         if (!data)
             return std::unexpected(data.error());
         if (data->size() != 24 || std::memcmp(data->data(), "RSDS", 4) || at<DWORD>(*data, 20) != 1)
-            return unavailable();
+            return unavailable("CodeView record failed size, RSDS signature or age validation.");
         id = at<GUID>(*data, 4);
     }
     if (!id)
-        return unavailable();
+        return unavailable("No CodeView identity in the debug directory.");
     return *id;
 }
 }

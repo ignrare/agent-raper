@@ -191,7 +191,11 @@ void regressions(const Rule &rule) {
     auto frozen = freeze(f);
     check(frozen.has_value());
     auto result = assess(**frozen);
-    check(result.incomplete && result.verdict() == "CLEAN" && !result.easter_egg());
+    check(result.incomplete && result.verdict() == "INCONCLUSIVE" && !result.easter_egg());
+    Assessment complete{};
+    check(complete.verdict() == "INCONCLUSIVE");
+    complete.policy_available = true;
+    check(complete.verdict() == "CLEAN");
     check(evaluate(**frozen, std::span(&rule, 1), std::span(&approval, 1)).confirmed == 0);
 }
 }
@@ -228,7 +232,7 @@ void rule_contracts() {
         check(frozen.has_value());
         return evaluate(**frozen, std::span(&rule, 1), std::span(&approval, 1));
     };
-    check(run().verdict() == "CLEAN");
+    check(run().verdict() == "INCONCLUSIVE");
     for (unsigned i = 1; i <= 16; ++i) {
         Environment env{};
         env.origin = {Source::environment_list, 0x60000 + 256 * i, Extraction::validated};
@@ -245,7 +249,7 @@ void rule_contracts() {
         if (i == 11) {
             rule.outcome = Category::warning;
             auto warnings = run();
-            check(warnings.verdict() == "CLEAN" &&
+            check(warnings.verdict() == "INCONCLUSIVE" &&
                   std::ranges::count_if(warnings.decisions, [](const Decision &d) {
                       return d.finding.primary == Category::warning;
                   }) == 11);

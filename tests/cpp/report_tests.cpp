@@ -21,6 +21,8 @@ int main(int argc, char **argv) {
         ClassCounter{{Source::class_counter, 0x10008, Extraction::direct}, 0, false};
     out.arguments->push_back(
         {{Source::arguments, 5, Extraction::direct}, OptionKind::property, "secret", {}, true});
+    out.collectors.push_back({"listener", "listener metadata", Execution::failed, "memory read",
+                              "Access denied.", 5, 0, 1, 4, std::chrono::nanoseconds{123}});
     auto frozen = evidence::freeze(fixture);
     if (!frozen)
         return 2;
